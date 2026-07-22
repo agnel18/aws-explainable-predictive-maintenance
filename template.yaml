@@ -1,0 +1,243 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Explainable Predictive Maintenance - IoT Core, Lambda, DynamoDB, CloudWatch, and SNS
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Email for alarm and recovery notifications. Confirm the SNS email after deployment.
+  TempCritical:
+    Type: Number
+    Default: 85
+  VibeWarn:
+    Type: Number
+    Default: 4.5
+  VibeCritical:
+    Type: Number
+    Default: 7.1
+  DashboardAllowedOrigin:
+    Type: String
+    Default: "*"
+    Description: CORS origin for the static dashboard. Use * locally, then set your GitHub Pages origin.
+  TtlSeconds:
+    Type: Number
+    Default: 3600
+    Description: DynamoDB item lifetime for demo telemetry.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    MemorySize: 128
+    Timeout: 15
+    Tags:
+      project: explainable-pdm
+
+Resources:
+  ReadingsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-readings"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: N
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      Tags:
+        - Key: project
+          Value: explainable-pdm
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: FactoryMonitorAlerts
+      Tags:
+        - Key: project
+          Value: explainable-pdm
+
+  # CloudWatch OKActions also run on an initial INSUFFICIENT_DATA -> OK transition.
+  # This payload filter sends only ALARM entries and genuine ALARM -> OK recoveries.
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+      TopicArn: !Ref AlertTopic
+      FilterPolicyScope: MessageBody
+      FilterPolicy:
+        "$or":
+          - NewStateValue:
+              - ALARM
+          - OldStateValue:
+              - ALARM
+            NewStateValue:
+              - OK
+
+  ComputeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-compute"
+      Handler: app.lambda_handler
+      CodeUri: .
+      Environment:
+        Variables:
+          METRIC_NAMESPACE: Factory/CNC
+          TABLE_NAME: !Ref ReadingsTable
+          WINDOW: "8"
+          MIN_POINTS: "4"
+          WARN_VIBE: !Sub "${VibeWarn}"
+          ALARM_VIBE: !Sub "${VibeCritical}"
+          TTL_SECONDS: !Sub "${TtlSeconds}"
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ReadingsTable
+        - Statement:
+            - Effect: Allow
+              Action: cloudwatch:PutMetricData
+              Resource: "*"
+              Condition:
+                StringEquals:
+                  cloudwatch:namespace: Factory/CNC
+      Events:
+        FromIoT:
+          Type: IoTRule
+          Properties:
+            AwsIotSqlVersion: "2016-03-23"
+            Sql: "SELECT * FROM 'factory/cnc/line3'"
+
+  ComputeFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ComputeFunction}"
+      RetentionInDays: 7
+      Tags:
+        - Key: project
+          Value: explainable-pdm
+
+  ReadApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-read-api"
+      Handler: read_api.handler
+      CodeUri: .
+      Timeout: 5
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref ReadingsTable
+          MACHINE: CNC-Line3
+          READ_WINDOW: "40"
+          WARN_VIBE: !Sub "${VibeWarn}"
+          ALARM_VIBE: !Sub "${VibeCritical}"
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ReadingsTable
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - !Ref DashboardAllowedOrigin
+          AllowMethods:
+            - GET
+          AllowHeaders:
+            - Content-Type
+          MaxAge: 86400
+
+  ReadApiFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ReadApiFunction}"
+      RetentionInDays: 7
+      Tags:
+        - Key: project
+          Value: explainable-pdm
+
+  TempAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-temp-critical"
+      AlarmDescription: CNC-Line3 temperature is at or above the configured critical threshold.
+      Namespace: Factory/CNC
+      MetricName: TemperatureC
+      Dimensions:
+        - Name: MachineId
+          Value: CNC-Line3
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: !Ref TempCritical
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
+      OKActions:
+        - !Ref AlertTopic
+      Tags:
+        - Key: project
+          Value: explainable-pdm
+
+  VibeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-vibration-critical"
+      AlarmDescription: CNC-Line3 vibration is at or above the configured critical threshold.
+      Namespace: Factory/CNC
+      MetricName: VibrationVelocityMmS
+      Dimensions:
+        - Name: MachineId
+          Value: CNC-Line3
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: !Ref VibeCritical
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
+      OKActions:
+        - !Ref AlertTopic
+      Tags:
+        - Key: project
+          Value: explainable-pdm
+
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub "${AWS::StackName}-Factory-Monitor"
+      DashboardBody: !Sub |
+        { "widgets": [
+          { "type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{
+              "title":"Temperature (deg C)","region":"${AWS::Region}",
+              "metrics":[["Factory/CNC","TemperatureC","MachineId","CNC-Line3"]],
+              "yAxis":{"left":{"min":50,"max":100}},
+              "annotations":{"horizontal":[{"label":"warn 70","value":70},{"label":"critical ${TempCritical}","value":${TempCritical},"color":"#d13212"}]},
+              "period":60,"stat":"Maximum"}},
+          { "type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{
+              "title":"Vibration velocity (mm/s RMS)","region":"${AWS::Region}",
+              "metrics":[["Factory/CNC","VibrationVelocityMmS","MachineId","CNC-Line3"]],
+              "yAxis":{"left":{"min":0,"max":10}},
+              "annotations":{"horizontal":[{"label":"warn ${VibeWarn}","value":${VibeWarn}},{"label":"critical ${VibeCritical}","value":${VibeCritical},"color":"#d13212"}]},
+              "period":60,"stat":"Maximum"}}
+        ] }
+
+Outputs:
+  ReadApiUrl:
+    Description: Public read-only endpoint used by the static dashboard.
+    Value: !GetAtt ReadApiFunctionUrl.FunctionUrl
+  DashboardName:
+    Value: !Ref Dashboard
+  AlertTopicArn:
+    Value: !Ref AlertTopic
+  IoTTopic:
+    Value: factory/cnc/line3
+  ReadingsTableName:
+    Value: !Ref ReadingsTable

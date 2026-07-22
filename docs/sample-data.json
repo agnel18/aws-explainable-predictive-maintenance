@@ -1,0 +1,214 @@
+{
+  "machine": "CNC-Line3",
+  "warn": 4.5,
+  "alarm": 7.1,
+  "readings": [
+    {
+      "ts": 1784533297,
+      "temp": 60.8,
+      "vibe": 1.76,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533300,
+      "temp": 59.5,
+      "vibe": 1.77,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533303,
+      "temp": 59.7,
+      "vibe": 1.66,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533306,
+      "temp": 60.6,
+      "vibe": 1.97,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533309,
+      "temp": 60.4,
+      "vibe": 1.96,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533312,
+      "temp": 60.3,
+      "vibe": 1.86,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533315,
+      "temp": 61.3,
+      "vibe": 1.55,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533318,
+      "temp": 60.7,
+      "vibe": 1.88,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533321,
+      "temp": 57.4,
+      "vibe": 1.55,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533324,
+      "temp": 59.3,
+      "vibe": 1.67,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533327,
+      "temp": 59.9,
+      "vibe": 1.85,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533330,
+      "temp": 59.0,
+      "vibe": 1.88,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533333,
+      "temp": 60.6,
+      "vibe": 1.85,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533336,
+      "temp": 62.6,
+      "vibe": 1.7,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533339,
+      "temp": 61.8,
+      "vibe": 1.88,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533342,
+      "temp": 58.9,
+      "vibe": 1.71,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533345,
+      "temp": 59.8,
+      "vibe": 1.75,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533348,
+      "temp": 60.4,
+      "vibe": 1.89,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533351,
+      "temp": 58.6,
+      "vibe": 1.73,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533354,
+      "temp": 62.3,
+      "vibe": 1.84,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533357,
+      "temp": 61.6,
+      "vibe": 2.0,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533360,
+      "temp": 60.0,
+      "vibe": 2.42,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533363,
+      "temp": 65.3,
+      "vibe": 2.64,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533366,
+      "temp": 64.1,
+      "vibe": 2.64,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533369,
+      "temp": 64.7,
+      "vibe": 3.26,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533372,
+      "temp": 67.2,
+      "vibe": 3.7,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533375,
+      "temp": 70.1,
+      "vibe": 3.79,
+      "state": "OK"
+    },
+    {
+      "ts": 1784533378,
+      "temp": 71.8,
+      "vibe": 4.5,
+      "state": "WARN"
+    },
+    {
+      "ts": 1784533381,
+      "temp": 72.6,
+      "vibe": 5.03,
+      "state": "WARN"
+    },
+    {
+      "ts": 1784533384,
+      "temp": 71.8,
+      "vibe": 5.26,
+      "state": "WARN"
+    },
+    {
+      "ts": 1784533387,
+      "temp": 74.6,
+      "vibe": 5.78,
+      "state": "WARN"
+    },
+    {
+      "ts": 1784533390,
+      "temp": 75.5,
+      "vibe": 6.08,
+      "state": "WARN"
+    },
+    {
+      "ts": 1784533393,
+      "temp": 78.5,
+      "vibe": 6.48,
+      "state": "WARN"
+    }
+  ],
+  "latest": {
+    "state": "WARN",
+    "latest": 6.48,
+    "slope": 0.416,
+    "rul_low": 1,
+    "rul_high": 2,
+    "explanation": "Vibration 6.5 mm/s and rising ~0.42 mm/s per reading over the last 8. At this rate the 7.1 mm/s ALARM is ~1-2 readings away (current-rate estimate, +/-25%). Schedule inspection before then.",
+    "ts": 1784533393
+  }
+}

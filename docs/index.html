@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Explainable Predictive Maintenance — CNC-Line3</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="config.js"></script>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,Arial,sans-serif;margin:0;background:#0f1720;color:#e8eef5}
+  header{padding:16px 24px;background:#16202b;border-bottom:1px solid #24303d;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .tag{font-size:12px;color:#8aa0b4;border:1px solid #33475b;border-radius:4px;padding:2px 8px}
+  main{max-width:1040px;margin:0 auto;padding:24px}
+  .banner{padding:12px 16px;border-radius:8px;font-weight:600;border:1px solid #24303d;margin-bottom:16px}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .card{background:#16202b;border:1px solid #24303d;border-radius:10px;padding:12px;text-align:center}
+  .k{font-size:12px;color:#8aa0b4}.v{font-size:22px;font-weight:700;margin-top:4px}
+  .why{background:#16202b;border:1px solid #24303d;border-left:4px solid #5aa9e6;border-radius:8px;padding:12px 16px;margin-bottom:16px;line-height:1.5}
+  .chart-wrap{background:#16202b;border:1px solid #24303d;border-radius:10px;padding:12px}
+  .note{font-size:12px;color:#8aa0b4;margin-top:12px;line-height:1.5}
+  code{color:#b7d8f1}
+  @media (max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}main{padding:16px}.v{font-size:18px}}
+</style>
+</head>
+<body>
+<header><strong>Explainable Predictive Maintenance</strong>
+  <span class="tag">AWS IoT Core</span><span class="tag">live trend</span><span class="tag">RUL range</span><span id="mode" class="tag">connecting</span></header>
+<main>
+  <div id="banner" class="banner">connecting…</div>
+  <div class="cards">
+    <div class="card"><div class="k">State</div><div id="state" class="v">—</div></div>
+    <div class="card"><div class="k">Latest vibration</div><div id="vibe" class="v">—</div></div>
+    <div class="card"><div class="k">Trend</div><div id="slope" class="v">—</div></div>
+    <div class="card"><div class="k">RUL to ALARM</div><div id="rul" class="v">—</div></div>
+  </div>
+  <div id="why" class="why">—</div>
+  <div class="chart-wrap"><canvas id="chart" height="120"></canvas></div>
+  <p id="updated" class="note">—</p>
+  <p class="note">RUL is a transparent current-rate projection with a ±25% band, not a validated failure prediction. If the AWS demo data has expired, this page clearly switches to a bundled synthetic snapshot.</p>
+</main>
+<script>
+const CFG = window.EPM_CONFIG || {};
+const FUNCTION_URL = CFG.functionUrl || "";
+const POLL_MS = Number(CFG.pollMs || 15000);
+let chart;
+let sampleCache;
+const col = s => s === "ALARM" ? "#d24b53" : s === "WARN" ? "#e0b341" : "#7fe0a8";
+const set = (id, value, color) => { const el = document.getElementById(id); el.textContent = value; if(color) el.style.color = color; };
+
+async function sampleData(){
+  if(!sampleCache) sampleCache = await fetch("sample-data.json", {cache:"no-store"}).then(r => r.json());
+  return sampleCache;
+}
+
+async function getData(){
+  if(!FUNCTION_URL || FUNCTION_URL.includes("__FUNCTION_URL__")) return {data: await sampleData(), mode:"snapshot"};
+  try{
+    const response = await fetch(FUNCTION_URL, {cache:"no-store"});
+    if(!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if((data.readings || []).length) return {data, mode:"live"};
+  }catch(error){ console.warn("Live API unavailable:", error); }
+  return {data: await sampleData(), mode:"snapshot"};
+}
+
+function render(data, mode){
+  const readings = data.readings || [], latest = data.latest || {}, state = latest.state || "OK";
+  const banner = document.getElementById("banner");
+  banner.textContent = mode === "snapshot" ? "DEMO SNAPSHOT — bundled synthetic degradation run; deploy the backend for live telemetry."
+    : state === "ALARM" ? "ALARM — vibration in the unacceptable band. Inspect now."
+    : state === "WARN" ? "WARNING — vibration rising toward the ALARM band."
+    : "OK — within the normal band.";
+  banner.style.background = mode === "snapshot" ? "#1c3150" : state === "ALARM" ? "#7a1f24" : state === "WARN" ? "#5a4a18" : "#12341f";
+  banner.style.borderColor = mode === "snapshot" ? "#5aa9e6" : col(state);
+  document.getElementById("mode").textContent = mode === "live" ? "LIVE AWS DATA" : "DEMO SNAPSHOT";
+
+  set("state", state, col(state));
+  set("vibe", latest.latest != null ? Number(latest.latest).toFixed(2) + " mm/s" : "—");
+  set("slope", latest.slope != null ? (latest.slope >= 0 ? "+" : "") + Number(latest.slope).toFixed(2) + " /reading" : "—");
+  set("rul", latest.rul_low != null ? `~${latest.rul_low}–${latest.rul_high} readings` : "—");
+  document.getElementById("why").textContent = latest.explanation || "—";
+
+  const labels = readings.map(r => new Date(Number(r.ts) * 1000).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"}));
+  const chartData = { labels, datasets: [
+    { label: "Vibration mm/s", data: readings.map(r => r.vibe), borderColor: "#5aa9e6", yAxisID: "y", tension: .25, pointRadius: 2 },
+    { label: "Temp °C", data: readings.map(r => r.temp), borderColor: "#c98bdb", yAxisID: "y1", tension: .25, pointRadius: 0, borderDash: [4,3] },
+    { label: `WARN ${data.warn}`, data: labels.map(() => data.warn), borderColor: "#e0b341", borderDash: [6,4], pointRadius: 0, yAxisID: "y" },
+    { label: `ALARM ${data.alarm}`, data: labels.map(() => data.alarm), borderColor: "#d24b53", borderDash: [6,4], pointRadius: 0, yAxisID: "y" }
+  ]};
+  const options = { animation:false, responsive:true, interaction:{mode:"index",intersect:false}, scales:{
+    y:{position:"left",suggestedMin:0,suggestedMax:10,title:{display:true,text:"mm/s RMS",color:"#9fb2c4"},ticks:{color:"#9fb2c4"},grid:{color:"#24303d"}},
+    y1:{position:"right",suggestedMin:50,suggestedMax:95,title:{display:true,text:"°C",color:"#9fb2c4"},ticks:{color:"#9fb2c4"},grid:{drawOnChartArea:false}},
+    x:{ticks:{color:"#9fb2c4",maxTicksLimit:8},grid:{color:"#24303d"}}
+  },plugins:{legend:{labels:{color:"#e8eef5"}}}};
+  if(chart){ chart.data = chartData; chart.options = options; chart.update(); }
+  else chart = new Chart(document.getElementById("chart"), {type:"line",data:chartData,options});
+  document.getElementById("updated").textContent = `Machine: ${data.machine || "CNC-Line3"} • Last UI refresh: ${new Date().toLocaleString()}`;
+}
+
+async function tick(){ const result = await getData(); render(result.data, result.mode); }
+tick();
+setInterval(() => { if(!document.hidden) tick(); }, POLL_MS);
+document.addEventListener("visibilitychange", () => { if(!document.hidden) tick(); });
+</script>
+</body>
+</html>

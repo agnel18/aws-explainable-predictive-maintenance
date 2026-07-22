@@ -1,0 +1,6 @@
+# The Lambdas import boto3, which is preinstalled in the AWS Lambda Python runtime,
+# so nothing is required at deploy time. This file exists so `sam build` has a
+# requirements file to look at (it stays empty on purpose).
+#
+# For the LOCAL simulator you need boto3 installed on your machine:
+#   pip install boto3
