@@ -8,7 +8,7 @@ Parameters:
     Description: Email for alarm and recovery notifications. Confirm the SNS email after deployment.
   TempCritical:
     Type: Number
-    Default: 85
+    Default: 100
   VibeWarn:
     Type: Number
     Default: 4.5
@@ -63,23 +63,14 @@ Resources:
         - Key: project
           Value: explainable-pdm
 
-  # CloudWatch OKActions also run on an initial INSUFFICIENT_DATA -> OK transition.
-  # This payload filter sends only ALARM entries and genuine ALARM -> OK recoveries.
   AlertSubscription:
     Type: AWS::SNS::Subscription
     Properties:
       Protocol: email
       Endpoint: !Ref AlertEmail
       TopicArn: !Ref AlertTopic
+      FilterPolicy: {}
       FilterPolicyScope: MessageBody
-      FilterPolicy:
-        "$or":
-          - NewStateValue:
-              - ALARM
-          - OldStateValue:
-              - ALARM
-            NewStateValue:
-              - OK
 
   ComputeFunction:
     Type: AWS::Serverless::Function
