@@ -4,6 +4,16 @@ A serverless portfolio project that ingests synthetic CNC telemetry through **AW
 
 > This demonstrates an event-driven monitoring architecture and a transparent current-rate projection. It does **not** claim to be a validated machine-learning failure model.
 
+## 🎥 Project Demo
+
+### Explainable Predictive Maintenance on AWS
+
+[![Explainable Predictive Maintenance on AWS – IoT Core, Lambda & CloudWatch](https://img.youtube.com/vi/ChP6dGrRIlg/maxresdefault.jpg)](https://www.youtube.com/watch?v=ChP6dGrRIlg)
+
+▶ **[Watch the Full Project Walkthrough on YouTube](https://youtu.be/ChP6dGrRIlg)**
+
+See how AWS IoT Core, Lambda, DynamoDB, CloudWatch and SNS work together to monitor CNC machine telemetry, explain vibration trends, estimate Remaining Useful Life (RUL), and send automated maintenance alerts.
+
 ## What employers can evaluate
 
 | Demonstrates | Deliberately does not claim |
